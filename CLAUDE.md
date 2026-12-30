@@ -35,19 +35,23 @@ To package: `npx @vscode/vsce package --no-dependencies` → produces `.vsix` fi
 
 **`src/bladePreviewPanel.ts`** — Singleton `BladePreviewPanel` managing VS Code webview lifecycle only. Orchestrates the rendering pipeline: extract CDN resources → strip resource tags → render blade → extract document parts → build final HTML. `localResourceRoots` is limited to `media/`.
 
-**`src/bladeRenderer.ts`** — Pure regex rendering engine with a 5-pass pipeline:
+**`src/bladeRenderer.ts`** — Entry point of the pure regex rendering engine, a 5-pass pipeline:
 1. Strip comments (`{{-- --}}`) and `@php` blocks
-2. Process block directives (`@if`/`@foreach`/`@for`/`@while`/`@auth`/`@guest`/`@isset`/`@empty`) with nesting support via `_matchBalancedParens()` and `_findClosingDirective()` depth tracking
-3. Process inline directives (`@csrf`, `@method`, `@extends`, `@section`, `@yield`, `@include`, `@component`, `@slot`, `@push`, `@stack`)
-4. Resolve output expressions (`{{ }}`, `{!! !!}`) via `_renderExpression()` — handles `$var`, `$var ?? 'default'`, `config()`, `old()`, `session()`, `$var->prop`, `$var['key']`
+2. `src/bladeBlocks.ts` — block directives (`@if`/`@foreach`/`@for`/`@while`/`@auth`/`@guest`/`@isset`/`@empty`), with nesting support via `matchBalancedParens()` and `findClosingDirective()` from `src/bladeScan.ts`
+3. `src/bladeInline.ts` — inline directives (`@csrf`, `@method`, `@extends`, `@section`, `@yield`, `@include`, `@component`, `@slot`, `@push`, `@stack`)
+4. `src/bladeExpressions.ts` — output expressions (`{{ }}`, `{!! !!}`) via `renderExpression()` — handles `$var`, `$var ?? 'default'`, `config()`, `old()`, `session()`, `$var->prop`, `$var['key']`
 5. Remove asset directives (`@vite`)
 
-**`src/htmlBuilder.ts`** — Assembles the final webview HTML document:
-- `extractCdnStyles()`/`extractCdnScripts()` — regex extraction of https:// URLs
+**`src/resourceTags.ts`** — `<link>`/`<script>` handling:
+- `extractCdnStyles()`/`extractCdnScripts()` — extraction of https:// URLs
 - `stripResourceTags()` — removes link/script tags to prevent duplication
+- `sanitizeUrl()` — https-only, normalized via `new URL()`
+
+**`src/htmlBuilder.ts`** — Assembles the final webview HTML document:
 - `extractDocumentParts()` — splits rendered HTML into inline `<style>` blocks + body content; handles full documents and fragments
-- `sanitizeUrl()` — validates URL protocol via `new URL()` constructor
 - `buildPreviewHtml()` — final HTML with nonce-based CSP (`script-src 'nonce-...'`, no `unsafe-inline` for scripts)
+
+Regexes run on every keystroke in the extension host: avoid adjacent lazy/greedy groups (`\s*(.+?)\s*`) that backtrack on unclosed input.
 
 **`media/preview.css`** — Styles for the `.blade-preview-warning-banner`.
 **`media/welcome.css`** — Styles for the welcome screen shown when no Blade file is open.
@@ -56,4 +60,4 @@ To package: `npx @vscode/vsce package --no-dependencies` → produces `.vsix` fi
 
 ## Adding new Blade directive support
 
-All directive processing is in `bladeRenderer.ts`. Use `_processSimpleBlock()` for new block directives, or add regex replacements in `_processInlineDirectives()` for inline ones. Block directives with conditions need balanced parenthesis handling — see `_processIfBlocks()` as the reference pattern.
+Use `processSimpleBlock()` in `bladeBlocks.ts` for new block directives, or add regex replacements in `processInlineDirectives()` (`bladeInline.ts`) for inline ones. Block directives with conditions need balanced parenthesis handling — see `processIfBlocks()` as the reference pattern.

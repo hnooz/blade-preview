@@ -2,6 +2,13 @@
 
 All notable changes to Blade Preview will be documented in this file.
 
+## [0.1.3] - 2026-12-30
+
+### Security
+- Only `https://` CDN styles and scripts are loaded in the preview; `http://` URLs are dropped.
+- Preview CSP now sets `base-uri 'none'` and `form-action 'none'`.
+- Unclosed tags and directives can no longer freeze the extension host (regex backtracking).
+
 ## [0.1.2] - 2026-04-07
 
 ### Fixed

@@ -12,14 +12,8 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { BladeRenderer } from './bladeRenderer';
-import {
-	extractCdnStyles,
-	extractCdnScripts,
-	stripResourceTags,
-	extractDocumentParts,
-	buildPreviewHtml,
-	buildWelcomeHtml,
-} from './htmlBuilder';
+import { extractDocumentParts, buildPreviewHtml, buildWelcomeHtml } from './htmlBuilder';
+import { extractCdnStyles, extractCdnScripts, stripResourceTags } from './resourceTags';
 
 export class BladePreviewPanel {
 	public static currentPanel: BladePreviewPanel | undefined;

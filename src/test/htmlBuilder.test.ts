@@ -1,14 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
-import {
-	extractCdnStyles,
-	extractCdnScripts,
-	stripResourceTags,
-	extractDocumentParts,
-	sanitizeUrl,
-	generateNonce,
-	buildPreviewHtml,
-} from '../htmlBuilder';
+import { extractDocumentParts, generateNonce, buildPreviewHtml } from '../htmlBuilder';
+import { extractCdnStyles, extractCdnScripts, stripResourceTags, sanitizeUrl } from '../resourceTags';
 
 const fakeWebview = {
 	cspSource: 'vscode-webview://test',
@@ -50,9 +43,26 @@ suite('htmlBuilder', () => {
 		assert.strictEqual(bodyContent.trim(), '<div>Frag</div>');
 	});
 
-	test('sanitizeUrl allows http(s)', () => {
+	test('sanitizeUrl allows https only', () => {
 		assert.strictEqual(sanitizeUrl('https://a.com/x'), 'https://a.com/x');
-		assert.strictEqual(sanitizeUrl('http://a.com/x'), 'http://a.com/x');
+		assert.strictEqual(sanitizeUrl('http://a.com/x'), '');
+	});
+
+	test('sanitizeUrl cannot break out of an attribute', () => {
+		assert.ok(!/["<>]/.test(sanitizeUrl('https://a.com/"><script>alert(1)</script>?q="#"')));
+	});
+
+	test('http scripts are stripped and never extracted', () => {
+		const html = '<script src="http://a.com/x.js"></script>';
+		assert.deepStrictEqual(extractCdnScripts(html), []);
+		assert.strictEqual(stripResourceTags(html), '');
+	});
+
+	test('unclosed resource tags do not hang', () => {
+		const hostile = '<script src="https://a" '.repeat(5000) + '<link href="https://a" '.repeat(5000);
+		assert.deepStrictEqual(extractCdnScripts(hostile), []);
+		assert.deepStrictEqual(extractCdnStyles(hostile), []);
+		assert.strictEqual(stripResourceTags(hostile), hostile);
 	});
 
 	test('sanitizeUrl rejects javascript:', () => {
@@ -81,6 +91,7 @@ suite('htmlBuilder', () => {
 		});
 		assert.match(html, /Content-Security-Policy/);
 		assert.match(html, /script-src 'nonce-[a-f0-9]{32}'/);
+		assert.match(html, /base-uri 'none'; form-action 'none'/);
 		assert.ok(html.includes('https://good/x.css'));
 		assert.ok(html.includes('https://good/x.js'));
 		assert.ok(!html.includes('href=""'));

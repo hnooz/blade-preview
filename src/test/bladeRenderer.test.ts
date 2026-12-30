@@ -88,6 +88,18 @@ suite('BladeRenderer', () => {
 		assert.ok(out.includes('body'));
 	});
 
+	test('unclosed @section arguments do not hang', () => {
+		const hostile = "@section('a','".repeat(3000);
+		assert.strictEqual(r.render(hostile), hostile);
+	});
+
+	test('unclosed output tags do not hang', () => {
+		for (const open of ['{{ ', '{!! ']) {
+			const hostile = open + ' '.repeat(50000);
+			assert.strictEqual(r.render(hostile), hostile);
+		}
+	});
+
 	test('does not crash on unbalanced @if', () => {
 		assert.doesNotThrow(() => r.render('@if($x) hello'));
 	});
